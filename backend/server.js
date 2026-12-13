@@ -14,15 +14,30 @@ const protect   = require("./middleware/auth")
 
 const app = express()
 
-if (!process.env.MONGO_URI || !process.env.JWT_SECRET) {
-  console.error("❌ Missing MONGO_URI or JWT_SECRET in backend/.env")
-  process.exit(1)
-}
+// ─── DB (Serverless-cached connection) ─────────────────────────────────────
+let cachedConn = global.__skilltrackMongooseConn || null
 
-// ─── DB ────────────────────────────────────────────────────────────────────
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log("✅ MongoDB Connected"))
-  .catch((err) => { console.error("❌ MongoDB Error:", err.message); process.exit(1) })
+async function connectDB() {
+  const uri = process.env.MONGO_URI
+  if (!uri) {
+    throw new Error("MONGO_URI environment variable is not configured.")
+  }
+  if (mongoose.connection.readyState === 1) return mongoose.connection
+  if (!cachedConn) {
+    cachedConn = mongoose.connect(uri).then((m) => {
+      console.log("✅ MongoDB Connected")
+      return m
+    })
+    global.__skilltrackMongooseConn = cachedConn
+  }
+  try {
+    return await cachedConn
+  } catch (err) {
+    cachedConn = null
+    global.__skilltrackMongooseConn = null
+    throw err
+  }
+}
 
 // ─── MIDDLEWARE ─────────────────────────────────────────────────────────────
 app.use(cors())
@@ -30,6 +45,9 @@ app.use(express.json())
 
 // ─── HELPERS ────────────────────────────────────────────────────────────────
 function signToken(id) {
+  if (!process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET environment variable is not configured.")
+  }
   return jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: "7d" })
 }
 
@@ -37,10 +55,26 @@ function sendError(res, status, message) {
   return res.status(status).json({ error: message })
 }
 
+async function ensureDB(req, res, next) {
+  try {
+    await connectDB()
+    next()
+  } catch (err) {
+    console.error("❌ MongoDB Error:", err.message)
+    return sendError(res, 503, "Database unavailable. Check MONGO_URI configuration.")
+  }
+}
+
 // ─── HEALTH ─────────────────────────────────────────────────────────────────
 app.get("/", (req, res) => {
-  res.json({ status: "ok", message: "SkillTrack API Running" })
+  res.json({
+    status: "ok",
+    message: "SkillTrack API Running",
+    dbConfigured: Boolean(process.env.MONGO_URI),
+  })
 })
+
+app.use(ensureDB)
 
 // ═══════════════════════════════════════════════════════════════════════════
 // AUTH ROUTES
@@ -341,6 +375,17 @@ app.delete("/deletePlacement/:id", protect, async (req, res) => {
   }
 })
 
-// ─── START ───────────────────────────────────────────────────────────────────
+// ─── START / EXPORT ──────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 5000
-app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`))
+if (require.main === module) {
+  connectDB()
+    .then(() => {
+      app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`))
+    })
+    .catch((err) => {
+      console.error("❌ Startup error:", err.message)
+      process.exit(1)
+    })
+}
+
+module.exports = app
