@@ -1,16 +1,59 @@
-# React + Vite
+# SkillTrack — Student Edition
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A MERN student development dashboard for tracking skills, study goals, placement applications, analytics, and achievements.
 
-Currently, two official plugins are available:
+## Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Frontend: React + Vite, Recharts, Lucide icons
+- Backend: Node.js + Express
+- Database: MongoDB with Mongoose
+- Authentication: JWT + password hashing
 
-## React Compiler
+## Run locally
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+### 1. Configure the backend
 
-## Expanding the ESLint configuration
+```bash
+cd backend
+npm install
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Copy `backend/.env.example` to `backend/.env` and add your own MongoDB URI and a strong random JWT secret. Never commit `.env`.
+
+Start the API using your existing server entry point:
+
+```bash
+node server.js
+```
+
+The API defaults to port `5000` if your environment or hosting setup configures it accordingly.
+
+### 2. Configure the frontend
+
+In another terminal:
+
+```bash
+cd frontend
+npm install
+```
+
+Optionally copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_API_URL` to your API base URL. If omitted, the frontend uses `http://localhost:5000`.
+
+Start the development server:
+
+```bash
+npm run dev
+```
+
+Run checks with:
+
+```bash
+npm run lint
+npm run build
+```
+
+## Notes
+
+- The redesign preserves the existing component-based feature views, API paths, JWT header behavior, and MongoDB-backed workflows.
+- The sidebar is always dark; the main workspace follows the light/dark appearance setting.
+- Keep all real credentials out of source control. Rotate any credentials that may have been included in an archive shared outside your trusted environment.
